@@ -1,0 +1,5 @@
+"Execution Time (UTC)","Execution Time (Local)","Technique","Test Number","Test Name","Hostname","IP Address","Username","GUID","ProcessId","ExitCode"
+"2026-11-30T08:55:47Z","2026-11-30T08:55:47Z","T1082","3","List OS Information","atomic","172.29.187.241","webapp","cccb070c-df86-4216-a5bc-9fb60c74e27c","2815","0"
+"2026-11-30T09:00:50Z","2026-11-30T09:00:50Z","T1069.001","1","Permission Groups Discovery (Local)","atomic","172.29.187.241","webapp","952931a4-af0b-4335-bbbe-73c8c5b327ae","2997","0"
+"2026-11-30T09:05:53Z","2026-11-30T09:05:53Z","T1552.003","1","Search Through Bash History","atomic","172.29.187.241","webapp","3cfde62b-7c33-4b26-a61e-755d6131c8ce","3099","1"
+"2026-11-30T09:05:53Z","2026-11-30T09:05:53Z","T1552.003","2","Search Through sh History","atomic","172.29.187.241","webapp","d87d3b94-05b4-40f2-a80f-99864ffa6803","3106","1"
