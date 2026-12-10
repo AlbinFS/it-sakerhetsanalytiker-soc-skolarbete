@@ -1,7 +1,9 @@
 # Purple Team
 
-Kurs: Purple Team (ITS25), hösten 2026 · Betyg: IG / G / VG
+Kurs: Purple Team (ITS25), hösten 2026
+
 Portfölj: [Purple Team inlämning Albin Sulejmani.pdf](Purple%20Team%20inl%C3%A4mning%20Albin%20Sulejmani.pdf)
+
 Körloggar från Atomic Red Team: [root-korlogg_2026-11-30.csv](root-korlogg_2026-11-30.csv) · [webapp-korlogg_2026-11-30.csv](webapp-korlogg_2026-11-30.csv)
 
 ## Om uppgiften
