@@ -1,35 +1,47 @@
-Beskrivning
-I denna uppgift ska du konfigurera en virtuell nätverksmiljö som är både användarvänlig och säker. Detta innebär att du ska skapa en fungerande nätverksmiljö som är lätt att använda och samtidigt skyddad mot potentiella säkerhetsrisker.
+# Nätverkskommunikation och konfiguration
 
-Uppgiften består av två huvudsakliga delar: konfiguration och analys. Du ska konfigurera en virtuell nätverksmiljö med hänsyn till användbarhet och säkerhet, och sedan genomföra en analys för att identifiera säkerhetsrisker och föreslå förbättringar.
+Kurs: Nätverkskommunikation och konfiguration (ITS25)
 
-Syftet med uppgiften är att du ska få praktisk erfarenhet av att konfigurera och säkra en virtuell nätverksmiljö, samt att du ska utveckla din förmåga att analysera och identifiera säkerhetsrisker.
+Analys: [Analys av Virtuell Nätverksmiljö i VyOS.pdf](Analys%20av%20Virtuell%20N%C3%A4tverksmilj%C3%B6%20i%20VyOS.pdf)
 
-Slutligen ska du presentera din lösning och lämna in en rapport som beskriver din nätverksmiljö och de säkerhetsåtgärder du har vidtagit.
+Konfiguration: [VyOS Kommandon.pdf](VyOS%20Kommandon.pdf) · [VyOS Kommandon text fil.txt](VyOS%20Kommandon%20text%20fil.txt)
 
-Rapporten ska innehålla en detaljerad beskrivning av din nätverksmiljö, de säkerhetsrisker du har identifierat och de åtgärder som kan tas, eller tagits, för att åtgärda dessa. Du ska även lämna in din exporterade konfiguration så att denna kan återskapas.
+## Om uppgiften
 
-Uppgift 1: Grundläggande uppsättning
-Router
-  * eth0 kan prata med WAN, eth1 kan prata med LAN
-  * Ett subnet på LAN ska vara 192.168.0.0/24
-DHCP
-  * Lease time ska vara 86400 sekunder (en dag)
-  * Range på addresser på minst en router ska vara 192.168.0.20 - 192.168.0.50
-DNS
-  * Ett par maskiner för att verifiera att allt fungerar
-  * Två per router per subnet för att verifiera att de kan kommunicera
+Uppgiften var att konfigurera en virtuell nätverksmiljö som är både användarvänlig och säker. Sedan skulle jag analysera säkerhetsriskerna och motivera åtgärderna. Den exporterade konfigurationen lämnades in, så att miljön kan återskapas.
 
-Uppgift 2: Säkerhet
-Firewall
+| Del | Krav |
+|---|---|
+| **1 – Grundläggande uppsättning** | Router med WAN och LAN, subnätet 192.168.0.0/24, DHCP med lease time 86400 s och pool .20–.50, DNS, och klienter som verifierar att allt fungerar. |
+| **2 – Säkerhet** | Brandvägg. |
+| **3 – Fördjupning** | Minst ett av följande: logging och monitoring, SSH till routern, mer detaljerad brandvägg eller port forwarding. |
 
-Uppgift 3:
-Implementering av minst en av följande punkter:
-  * Logging & Monitoring
-    * VyOS Monitoring Docs
-    * VyOS Event Handling Docs
-  * SSH till router för maintenance VyOS SSH Docs
-  * Mer detaljerad Firewall Konfiguration VyOS Firewall Docs
-  * Port forwarding, en statisk linux server med någon service VyOs DNAT Docs
-  * Port forwarding, SSH med nycklar till ubuntu servrar VyOs DNAT Docs
+## Min miljö
 
+- **Router:** VyOS i Hyper-V med tre interface: `eth0` mot WAN (DHCP), `eth1` mot LAN1 (192.168.0.0/24) och `eth2` mot LAN2 (192.168.1.0/24).
+- **Klienter:** två Ubuntu-klienter per LAN, var och en på en privat Hyper-V-switch.
+- **DHCP:** för båda subnäten, med lease time 1 dygn, pool .20–.50 och routern som gateway och DNS.
+- **DNS-forwarding:** lyssnar bara på LAN-interfacen och tar bara emot förfrågningar från de interna näten.
+- **NAT:** source NAT (masquerade) ut mot WAN för båda LAN-näten.
+
+## Säkerhet
+
+| Risk | Åtgärd |
+|---|---|
+| Oskyddad WAN-trafik | Zonbaserad brandvägg (WAN_IN, WAN_LOCAL, LAN_IN, LAN_LOCAL) med default-deny på WAN |
+| Ogiltiga paket | Gemensam stateful-kedja som släpper igenom etablerad och relaterad trafik och droppar ogiltiga paket |
+| IP-spoofing | Bogon-filter som blockerar privata adresser (RFC 1918) från WAN |
+| ICMP-flood | Rate-limit på ICMP från WAN |
+| DNS-missbruk (amplification) | DNS bara för interna nät |
+| Brist på insyn | Loggning av droppad WAN-trafik och monitoring via Telegraf |
+| Ingen automatisk incidenthantering | Event-handler som reagerar när WAN-interfacet går ner |
+
+## Viktigaste lärdomar
+
+- **Separata subnät** ger tydligare zoner, mindre broadcast och enklare brandväggsregler.
+- **Default-deny och en gemensam stateful-kedja** är grunden. Resten av reglerna bygger på dem.
+- **Ett säkert nät måste också övervakas.** Monitoring och event-handling gör att nätet kan reagera på problem, inte bara filtrera trafik.
+
+## Verktyg och tekniker
+
+VyOS · Hyper-V · Ubuntu · DHCP · DNS-forwarding · NAT (masquerade) · zonbaserad brandvägg · Telegraf · event-handler
