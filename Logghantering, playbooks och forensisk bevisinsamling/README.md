@@ -1,66 +1,63 @@
-Notis 26 maj 2026: Vi lärare har fått frågan om man kan “fabricera” (hitta på) loggmaterial där loggar inte är detaljerade nog (för forensik), svaret är: Om du vet vad du gör och håller dig till loggens tekniska format - ja, det är ok, men läs gärna denna artikel kring nginx-loggning först - kanske kan du få ut det du vill ur loggar genom att utöka loggningen?
+# Logghantering, playbooks och forensisk bevisinsamling
 
-Du ska genomföra en simulerad säkerhetsincident i din egen Wazuh-labbmiljö, utreda den som en SOC-analytiker, och dokumentera arbetet enligt en branschmall som följer SANS Incident Handler’s Handbook samt cybersäkerhetslagens (NIS2) krav på myndighetsrapportering.
+Kurs: Logghantering, playbooks och forensisk bevisinsamling (ITS25), våren 2026
 
-Scenario
-Du är säkerhetsanalytiker på en fiktiv organisation som du själv namnger. Organisationen omfattas av cybersäkerhetslagen (du väljer själv inom vilken av de 18 sektorerna - t.ex. digital infrastruktur, hälso- och sjukvård, transport, offentlig förvaltning).
+Rapport: [incidentrapport-klar.pdf](incidentrapport-klar.pdf)
 
-I din labbmiljö kör du Wazuh som SIEM och övervakar de containrar vi använt under kursen (Debian-burk med SSH, sårbar webapp som Juice Shop eller DVWA, eventuellt ytterligare källor du lagt till).
+Om attackskriptet och den fiktiva organisationen: [README.txt](README.txt)
 
-Din uppgift är att:
+## Om uppgiften
 
-Välj angreppspunkter mot Juice Shop som tillsammans bildar en realistisk angreppskedja
-Genomför attacken mot din egen labbmiljö (det är din “incident”)
-Utred incidenten som om du var SOC-analytiker på den fiktiva organisationen
-Dokumentera utredningen enligt rapportmallen
-Du är alltså både angripare och försvarare - men ditt fokus i rapporten är på försvararperspektivet. Angreppet är förutsättningen, dokumentationen är artefakten.
+Uppgiften var att genomföra en simulerad säkerhetsincident i en egen Wazuh-labbmiljö, utreda den som SOC-analytiker och dokumentera arbetet. Jag var både angripare och försvarare, men rapporten skrivs ur försvararens perspektiv.
 
-Vad du ska attackera
-Standard: attackera Juice Shop i din labbmiljö.
+Dokumentationen följer två ramverk:
+- **SANS Incident Handler's Handbook** för den interna utredningen.
+- **Cybersäkerhetslagen (NIS2)** för rapporteringen till myndigheter.
 
-Juice Shop är fylld av sårbarheter och täcker hela OWASP Top 10. Vi har under kursen sett hur attacker mot den genererar events i Wazuh, så du har en bra grund att utgå från. Du väljer själv vilken eller vilka sårbarheter du utnyttjar - en SQL injection som lyckas extrahera användardatabasen, en XSS som leder vidare till session hijacking, en kombinerad angreppskedja med flera steg, eller något annat som intresserar dig.
+**Mitt scenario:** den fiktiva vårdgivaren *SveaMed e-Hälsa AB* (sektor hälso- och sjukvård). Den har en patientportal byggd på OWASP Juice Shop bakom en Nginx reverse proxy och en Debian-server med SSH. Allt körs i Docker och övervakas av Wazuh.
 
-På handledning hjälper vi dig att hitta ett scenario som är lagom svårt och som ger tydliga spår i Wazuh.
+## Rapportens delar
 
-Överkurs: installera en annan sårbar webbapplikation
+| Del | Innehåll |
+|---|---|
+| **A – Intern incidentrapport (SANS)** | Alla sex faserna: förberedelse, identifikation, inneslutning, utrotning, återställning och lärdomar. Innehåller kronologi, hypoteser med Wazuh-queries, bevismaterial med SHA-256-hashar och en rotorsaksanalys. |
+| **B – Rapporter enligt cybersäkerhetslagen** | Upplysning (24 h), incidentanmälan (72 h) och slutrapport (en månad) till MCF, med parallell GDPR-anmälan till IMY. |
+| **C – Playbook** | Playbook för intern lateral movement (SSH/RDP brute force): triage, inneslutning, utredning, eskalering, bevarande av bevis och vanliga fallgropar. |
+| **Bilagor** | Loggutdrag med hashar, sex Wazuh-queries med kommentarer, skärmdumpar och källhänvisningar. |
 
-Om du vill utmana dig själv kan du installera en annan sårbar webbapp som Docker-container - DVWA, WebGoat, bWAPP, Mutillidae eller liknande - och attackera den istället. Detta kräver att du själv:
+## Angreppskedjan
 
-Får containern att köra i din labbmiljö
-Konfigurerar Wazuh-agent eller loggöverföring så events syns i SIEM:en
-Verifierar att attack-events faktiskt triggar alerts
-Det är inget krav, men det är en bra övning för dig som vill ut i rollen som säkerhetsingenjör snarare än ren analytiker. Boka handledning så hjälper vi dig komma igång - vi har inte testat alla webbappar själva men kan hjälpa dig felsöka.
+1. **Rekognosering:** skriptade anrop med curl mot API:t och FTP-katalogen.
+2. **SQL-injektion i sökfunktionen** (GET). Wazuh larmade med en Level 7-regel (31103).
+3. **Login bypass** med SQL-injektion i en POST-body mot `/rest/user/login`. Inget larm.
+4. **Dataläckage** via `/rest/user/authentication-details`. Inget larm.
+5. **Lateral movement:** brute force mot den interna SSH-servern från webbcontainern. Wazuh larmade med Level 10 (5712).
 
-Oavsett vilken applikation du angriper är dokumentationen i rapporten det viktiga - inte själva attackens komplexitet.
+## Utredningen
 
-Vad du ska lämna in
-Tre artefakter, alla i samma dokument enligt rapportmallen:
+Larmet som syntes först var SSH-attacken. Jag arbetade med hypoteser:
 
-Del A: Intern incidentrapport (SANS-struktur) - 5-8 sidor + bilagor
-Den huvudsakliga utredningsdokumentationen. Följ SANS sex faser. Skärmdumpar från din Wazuh-dashboard, queries du använt, hashade loggutdrag.
+| Hypotes | Query | Resultat |
+|---|---|---|
+| Externt angrepp mot SSH | `rule.id:5712 OR rule.id:5710` | Källan var en intern IP. Hypotesen föll, och det pekade på lateral movement. |
+| Webbappen är komprometterad | `agent.name:nginx-proxy AND rule.level:>=5` | SQLi-larmet hittades före SSH-attacken. Den lyckade inloggningen syntes bara i rå-loggen. |
+| Data har läckt via API:t | `agent.name:nginx-proxy AND url:"/rest/user/authentication-details"` | 0 träffar i larmen. Dataläckaget bekräftades manuellt i `access.log`. |
 
-Del B: Externa rapporter enligt cybersäkerhetslagen - cirka 3-4 sidor totalt
+## Viktigaste lärdomar
 
-Upplysning (24h) - 1/2 sida
-Incidentanmälan (72h) - 1-2 sidor
-Slutrapport (en månad) - 2-3 sidor
-Del C: Playbook för framtida liknande incidenter - 2-3 sidor
-Strukturerad så att en kollega som inte var med under utredningen kan följa den vid nästa liknande incident.
+- **Rotorsaken var en kedja med flera länkar:**
+  - Inloggningen saknade prepared statements.
+  - Det fanns ingen SAST i CI/CD.
+  - Nginx loggade inte POST-bodies, så payloaden nådde aldrig Wazuh.
+  - Level 7-larmet riskerade att drunkna i bakgrundsbrus.
+  - Webb och SSH låg på samma nätverk.
+- **En query utan träff är också ett resultat.** Den visade exakt var Wazuh var blind och tvingade fram manuell logganalys.
+- **Förbättringsförslagen är prioriterade med kostnad och nytta:**
+  - WAF (ModSecurity) med loggar till Wazuh.
+  - Nätverkssegmentering.
+  - Egna Wazuh-regler för upprepade HTTP 500-svar och känsliga API-endpoints.
+- **Parallella regelverk:** en incident med personuppgifter kräver både rapportering till MCF och en anmälan till IMY inom 72 timmar enligt GDPR.
 
-Bilagor - så omfattande som behövs
-Loggutdrag med hashar, fullständiga queries, övriga skärmdumpar, källhänvisningar.
+## Verktyg och tekniker
 
-Totalt omfång: cirka 12-15 sidor inklusive bilagor. Det är inte en akademisk uppsats - det är en utredningsdokumentation. Skriv koncist och konkret.
-
-Använd rapportmallen som finns publicerad på bloggen som utgångspunkt - den har strukturen, du fyller i innehållet.
-
-Format
-Du lämnar in en PDF. Mallen är skriven i Markdown men du kan skriva i Word, Google Docs, LibreOffice eller direkt i Markdown - bara slutprodukten är PDF.
-
-Vill du skriva direkt i Markdown finns två bra webbaserade editorer som inte kräver installation:
-
-StackEdit - https://stackedit.io - har live-preview, kan exportera direkt till PDF, och kan synka mot Google Drive eller GitHub om du vill ha din rapport säkerhetskopierad
-Dillinger - https://dillinger.io - enklare gränssnitt, snabb att komma igång med, exporterar till HTML/PDF/Markdown
-Båda är gratis och fungerar i webbläsaren utan konto. För en längre rapport som denna rekommenderas StackEdit eftersom den hanterar större dokument bättre och har bättre PDF-export.
-
-Skärmdumpar ska vara tydliga och ha dina egna annoteringar (pilar, markeringar, korta kommentarer) där det är relevant. En skärmdump utan kommentar är bara ett bevis på att du loggat in i Wazuh - en annoterad skärmdump är ett analysverktyg.
+Wazuh (SIEM/HIDS) · Docker · Nginx · OWASP Juice Shop · SSH/auth.log · SHA-256 / chain of custody · MITRE ATT&CK · SANS IR · Cybersäkerhetslagen (NIS2) · GDPR
