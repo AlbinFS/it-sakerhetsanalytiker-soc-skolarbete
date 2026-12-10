@@ -1,77 +1,64 @@
-Välkommen till verkligheten!
+# Linux och Bash
 
-Grattis! Ni har precis fått ert första riktiga uppdrag som junior systemadministratörer. Ett litet företag (vi kallar dem “Kaos AB”) har precis insett att de inte kan fortsätta hantera sina servrar genom att ropa “Hej Teknisk Support!” varje gång något går fel.
+Kurs: Linux och Bash (ITS25)
 
-Er uppgift? Rädda dem från kaoset!
+Dokumentation: [README (MD).md](LinuxBash/README%20%28MD%29.md) · [README (PDF).pdf](LinuxBash/README%20%28PDF%29.pdf)
 
-Ni ska sätta upp ett Linux-system som faktiskt är säkert (ja, root-inloggning är förbjudet - vi är inte barbarer), skapa smarta skript som gör jobbet medan ni dricker kaffe, och se till att backuper faktiskt existerar innan hårddisken kraschar klockan 03:00 en söndagsnatt.
+Skript: [LinuxBash/Scripts](LinuxBash/Scripts) · Skärmdumpar: [LinuxBash/Skärmdumpar](LinuxBash/Sk%C3%A4rmdumpar)
 
+## Om uppgiften
 
-Uppgift 1:
+Scenariot: som junior systemadministratör på det lilla företaget "Kaos AB" skulle jag sätta upp en säker Linux-server, automatisera återkommande uppgifter med Bash-skript och se till att det finns fungerande backuper.
 
-Installera en Linux-distribution (Ubuntu Server, Debian eller liknande) i en virtuell miljö via Hyper-V. Du kan använda WSL för Linux-VM, och om SSH inte är igång eller installerat, starta eller vid behov installera open-ssh via apt-get install.
+Uppgiften hade fem delar:
 
-Konfigurera grundläggande säkerhet:
-  Konfigurera en brandvägg (ufw eller iptables)
-  Inaktivera root-inloggning via SSH (för säkerhets skull och för att imponera på framtida arbetsgivare)
-  Konfigurera SSH med nyckelbaserad autentisering (ingen kommer ihåg lösenord ändå)
+| Del | Krav |
+|---|---|
+| **1 – Installation och konfiguration** | Linux i Hyper-V, brandvägg (ufw/iptables), ingen root-inloggning via SSH och nyckelbaserad SSH-autentisering. |
+| **2 – Användare och grupper** | Tre grupper (`developers`, `admins`, `users`), fem användare, sudo för `admins` och en delad mapp per grupp med korrekta rättigheter. |
+| **3 – Bash-skript** | Ett backupskript, ett menybaserat skript för användarhantering och en systemrapport med logganalys (`grep`, `tail`, `awk`/`sed` och pipes). |
+| **4 – Fjärranslutning och säkerhet** | Säker SSH-åtkomst från en annan dator och minst två säkerhetsåtgärder. |
+| **5 – Dokumentation** | En README med översikt, installationsinstruktioner, skriptbeskrivningar med exempel, säkerhetskonfiguration och reflektion. |
 
-Installera nödvändiga paket för projektet
+## Vad jag gjorde
 
-Uppgift 2:
-Skapa följande struktur:
+**Server och nätverk**
+- Ubuntu Server i Hyper-V på min laptop, administrerad via SSH från min stationära dator.
+- En extern switch gav 60–70 % paketförlust, så jag bytte till en intern switch med statiska IP-adresser. Trafiken skickas vidare med `netsh interface portproxy` på laptopen.
+- Ett stabilitetstest med 600 pingar åt båda hållen bekräftade att anslutningen var stabil.
 
-* 3 grupper: developers, admins, users
-* 5 användare fördelade på grupperna
-* Konfigurera sudo-rättigheter för admins-gruppen (makt åt folket… men bara vissa folk)
-* Skapa en delad mapp för varje grupp med korrekta rättigheter (chmod 777 är INTE lösningen här, trust us)
+**Säkerhet**
+- SSH flyttad från port 22 till en annan port, öppnad i både UFW och Windows brandvägg.
+- Nyckelbaserad inloggning med en ed25519-nyckel. Lösenordsinloggning är avstängd (`PasswordAuthentication no`) och root får bara logga in med nyckel (`PermitRootLogin prohibit-password`).
+- Ett host-alias i `~/.ssh/config`, så att anslutningen blir ett kort kommando.
 
-Uppgift 3:
-Skapa minst tre funktionella Bash-skript:
+**Användare och grupper**
+- Grupperna `developers`, `admins` och `users` med fem användare.
+- Sudo för `admins` via `visudo`.
+- Delade mappar under `/srv` med ägare `root:<grupp>` och rättigheten `2770` (setgid, så att nya filer ärver gruppen).
 
-Skript 1: Backup-skript (backup.sh)
-‘Det enda som står mellan er och en panikattack kl 03:00’
+**Skript**
 
-* Ta backup av en vald mapp
-* Komprimera backupen med datum i filnamnet
-* Radera backuper äldre än 7 dagar (disk space växer inte på träd)
-* Logga varje backup-operation till en loggfil (för när chefen frågar “har ni backup?”)
+| Skript | Funktion |
+|---|---|
+| `backup.sh` | Komprimerar en vald mapp med datum i filnamnet, raderar backuper äldre än 7 dagar och loggar varje körning. |
+| `user_manager.sh` | Meny för att skapa, ta bort och lista användare och lägga till dem i grupper, med felhantering och tydliga meddelanden. |
+| `system_report.sh` | De 10 senaste misslyckade inloggningarna, de 5 senast skapade användarna, sudo-användning de senaste 24 timmarna, SSH-anslutningar per IP och diskutrymme med varning över 80 %. Rapporten sparas med datum i filnamnet. |
+| `system_report_colorcode.sh` | Extra: samma rapport med färgkodning (röd för varning, grön för OK). |
+| `monitor_disk.sh` | Extra: övervakar diskutrymmet och varnar på två nivåer. |
 
-Skript 2: Användarhanteringsskript (user_manager.sh)
-‘Ett GUI… fast i terminalen. Vi lever i framtiden!’
+Skripten är kontrollerade med ShellCheck. De kan schemalägga sig själva med argumentet `--setup-cron`, utan att skapa dubbletter:
+- backup och systemrapport körs dagligen kl. 00:00
+- diskövervakningen körs var tredje timme mellan 06:00 och 20:00
 
-Meny med alternativ för att:
-  * Skapa ny användare
-  * Ta bort användare (med stor försiktighet)
-  * Lista alla användare i systemet
-  * Lägga till användare i grupp
-* Felhantering och användarvänliga meddelanden (programmet ska inte bara säga “Error” och försvinna)
-  
-Antingen: Användarinmatning och “menyval” från en enkel numrerad meny (read-kommandot) eller hjälpfunktion ./user-handler.sh -help som förklarar vilka parametrar jag kan skicka till skriptet och avläsning av inargument med “$1”, “$2” etc.
+## Viktigaste lärdomar
 
-Skript 3: Systemrapport och logganalys (system_report.sh)
-‘CSI: Linux Edition - Vem försökte logga in 47 gånger från Ryssland?’
+- **Nätverket först.** Instabil uppkoppling via den externa switchen gjorde SSH oanvändbart. En intern switch med portproxy löste det.
+- **Rättigheter och `$HOME`.** Skript som körs med `sudo` får `/root` som hemkatalog, vilket påverkade var backuperna hamnade.
+- **Relativa sökvägar i `tar`** tar bort varningen "Removing leading '/'".
+- **Numeriska jämförelser** (`-gt`/`-lt`) i stället för strängjämförelser när procentvärden kontrolleras.
+- **Långa pipes byggs steg för steg** i terminalen, så att de går att felsöka.
 
-Detta skript ska generera en säkerhets- och aktivitetsrapport genom att analysera systemloggar. Skriptet måste använda kommandona grep, tail, awk/sed och pipes för att:
+## Verktyg och tekniker
 
-* Visa de senaste 10 misslyckade inloggningsförsöken (spoiler: det är alltid någon som glömt sitt lösenord)
-* Lista de 5 senast skapade användarna på systemet
-* Visa vilka användare som använt sudo de senaste 24 timmarna (power corrupts!)
-* Räkna antal SSH-anslutningar per IP-adress de senaste 100 loggraderna
-* Visa aktuellt diskutrymme och markera om det är över 80% fullt (varning: log-filer och katt-videos tar plats)
-* Spara rapporten till en fil med datum i filnamnet
-
-Uppgift 4:
-
-Konfigurera SSH för säker fjärråtkomst
-Demonstrera anslutning från en annan dator/VM - dvs. det går utmärkt att emulera SSH-inloggning från annan dator genom att logga in från din host (Windows) till ditt Linux VM.
-Implementera minst två säkerhetsåtgärder (t.ex. fail2ban, ändra SSH-port, använd SSH-nycklar)
-
-Uppgift 5:
-Skapa en README-fil som innehåller:
-
-* Översikt över systemet (skriv så att er framtida själv förstår om 6 månader)
-* Installationsinstruktioner (steg för steg, ingen ska behöva gissa)
-* Beskrivning av alla skript med exempel på output
-* Säkerhetskonfigurationer som gjorts
-* Reflektion: Vilka utmaningar stötte ni på? Vad skulle ni gjort annorlunda? (Var ärliga - vi vet att något gick fel)
+Ubuntu Server · Hyper-V · Bash · OpenSSH · UFW · cron · grep / awk / sed / tail · journalctl · ShellCheck · PowerShell (portproxy, brandvägg)
